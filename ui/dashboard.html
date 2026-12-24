@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BankGuard — Client Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">BG</div>
+            <span>BankGuard Client Dashboard</span>
+        </div>
+        <div class="nav-actions">
+            <a href="admin.html" class="btn btn-ghost btn-sm">Admin View</a>
+            <button id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="grid-2">
+            <section class="card">
+                <div class="card-title">
+                    <span>Account Summary</span>
+                    <span id="statusLabel" class="badge status-verified">Verified</span>
+                </div>
+
+                <div class="balance-hero">
+                    <small>Available Balance</small>
+                    <div id="balance" class="balance-amount">$1,000.00</div>
+                    <div style="font-size:0.82rem;color:#bfdbfe;">Daily Transfer Limit: $1,000.00</div>
+                </div>
+
+                <div class="meta-row">
+                    <span class="meta-label">Client Name</span>
+                    <strong id="clientName">John Doe</strong>
+                </div>
+                <div class="meta-row">
+                    <span class="meta-label">Account Number</span>
+                    <strong id="accountNumber">ACC-1001</strong>
+                </div>
+                <div class="meta-row">
+                    <span class="meta-label">Credit Score</span>
+                    <strong id="creditScore">720</strong>
+                </div>
+
+                <div style="margin-top:16px;">
+                    <label for="accountSwitcher">Switch Demo Client</label>
+                    <select id="accountSwitcher"></select>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-title">
+                    <span>Transaction Panel</span>
+                    <span style="font-size:0.8rem;color:var(--muted);">State-enforced controls</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="amountInput">Transaction Amount ($)</label>
+                    <input type="text" id="amountInput" placeholder="Enter amount (e.g. 100.00)">
+                </div>
+
+                <div class="form-group">
+                    <label for="targetAccountInput">Target Account Number (for Transfers)</label>
+                    <input type="text" id="targetAccountInput" placeholder="e.g. ACC-1002">
+                </div>
+
+                <div id="inputError" class="error-box" role="alert"></div>
+
+                <div class="btn-grid">
+                    <button id="depositBtn" class="btn btn-success">Deposit</button>
+                    <button id="withdrawBtn" class="btn btn-warning">Withdraw</button>
+                    <button id="transferBtn" class="btn btn-primary">Transfer</button>
+                    <button id="viewStatementBtn" class="btn btn-ghost">View Statement</button>
+                </div>
+
+                <div id="notificationBox" class="notification" role="status"></div>
+            </section>
+        </div>
+
+        <section id="statementPanel" class="card statement-panel">
+            <div class="card-title">
+                <span>Account Statement</span>
+                <button class="btn btn-ghost btn-sm" onclick="toggleStatement(false)">Close</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date / Time</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Balance After</th>
+                    </tr>
+                </thead>
+                <tbody id="statementBody"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        let currentAccNo = "ACC-1001";
+        const session = getSession();
+        if (session && session.clientId) {
+            ensureAccountExists(session.clientId);
+            currentAccNo = session.clientId;
+        }
+
+        function showNotification(msg, isSuccess) {
+            const box = document.getElementById("notificationBox");
+            box.textContent = msg;
+            box.className = "notification show " + (isSuccess ? "success" : "error");
+        }
+
+        function parseValidAmount() {
+            const raw = document.getElementById("amountInput").value.trim();
+            const err = document.getElementById("inputError");
+            err.textContent = "";
+
+            if (!raw || isNaN(Number(raw))) {
+                err.textContent = "Please enter a valid numeric amount.";
+                return null;
+            }
+            const val = Number(raw);
+            if (val <= 0) {
+                err.textContent = "Amount must be greater than zero.";
+                return null;
+            }
+            return val;
+        }
+
+        function renderSwitcher() {
+            const switcher = document.getElementById("accountSwitcher");
+            const accounts = getAccounts();
+            switcher.innerHTML = accounts.map(a =>
+                `<option value="${a.accountNumber}" ${a.accountNumber === currentAccNo ? "selected" : ""}>${a.accountNumber} — ${a.name} (${a.status})</option>`
+            ).join("");
+        }
+
+        function renderDashboard() {
+            const acc = findAccount(currentAccNo) || getAccounts()[0];
+            currentAccNo = acc.accountNumber;
+
+            document.getElementById("clientName").textContent = acc.name;
+            document.getElementById("accountNumber").textContent = acc.accountNumber;
+            document.getElementById("balance").textContent = formatMoney(acc.balance);
+            document.getElementById("creditScore").textContent = acc.creditScore;
+
+            const statusEl = document.getElementById("statusLabel");
+            statusEl.textContent = acc.status;
+            statusEl.className = "badge " + statusClass(acc.status);
+
+            const depositBtn = document.getElementById("depositBtn");
+            const withdrawBtn = document.getElementById("withdrawBtn");
+            const transferBtn = document.getElementById("transferBtn");
+
+            if (acc.status === "Verified") {
+                depositBtn.disabled = false;
+                withdrawBtn.disabled = false;
+                transferBtn.disabled = false;
+            } else if (acc.status === "Suspended") {
+                depositBtn.disabled = false;
+                withdrawBtn.disabled = true;
+                transferBtn.disabled = true;
+            } else {
+                depositBtn.disabled = true;
+                withdrawBtn.disabled = true;
+                transferBtn.disabled = true;
+            }
+
+            const tbody = document.getElementById("statementBody");
+            if (!acc.statements || acc.statements.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No transactions recorded yet.</td></tr>';
+            } else {
+                tbody.innerHTML = acc.statements.map(s =>
+                    `<tr><td>${s.date}</td><td>${s.type}</td><td>${formatMoney(s.amount)}</td><td>${formatMoney(s.balanceAfter)}</td></tr>`
+                ).join("");
+            }
+            renderSwitcher();
+        }
+
+        function toggleStatement(force) {
+            const panel = document.getElementById("statementPanel");
+            if (typeof force === "boolean") {
+                panel.classList.toggle("open", force);
+            } else {
+                panel.classList.toggle("open");
+            }
+        }
+
+        document.getElementById("depositBtn").addEventListener("click", function () {
+            const amount = parseValidAmount();
+            if (amount === null) return;
+
+            const accounts = getAccounts();
+            const acc = accounts.find(a => a.accountNumber === currentAccNo);
+            if (acc.status === "Closed" || acc.status === "Unverified") {
+                showNotification("Deposit failed: Invalid amount or account closed", false);
+                return;
+            }
+            acc.balance = Number((acc.balance + amount).toFixed(2));
+            acc.statements.unshift({
+                date: new Date().toLocaleString(),
+                type: "Deposit",
+                amount: amount,
+                balanceAfter: acc.balance
+            });
+            saveAccounts(accounts);
+            renderDashboard();
+            showNotification("Deposit successful", true);
+        });
+
+        document.getElementById("withdrawBtn").addEventListener("click", function () {
+            const amount = parseValidAmount();
+            if (amount === null) return;
+
+            const accounts = getAccounts();
+            const acc = accounts.find(a => a.accountNumber === currentAccNo);
+            if (acc.status === "Closed" || acc.status === "Suspended" || acc.status === "Unverified") {
+                showNotification("Withdrawal failed: Insufficient funds, suspended/closed account, or invalid amount", false);
+                return;
+            }
+            const creditCheck = checkCreditScore(acc.creditScore, amount, acc.status);
+            if (!creditCheck.ok) {
+                showNotification(creditCheck.message, false);
+                return;
+            }
+            if (amount > acc.balance) {
+                showNotification("Withdrawal failed: Insufficient funds, suspended/closed account, or invalid amount", false);
+                return;
+            }
+            acc.balance = Number((acc.balance - amount).toFixed(2));
+            acc.statements.unshift({
+                date: new Date().toLocaleString(),
+                type: "Withdrawal",
+                amount: -amount,
+                balanceAfter: acc.balance
+            });
+            saveAccounts(accounts);
+            renderDashboard();
+            showNotification("Withdrawal successful", true);
+        });
+
+        document.getElementById("transferBtn").addEventListener("click", function () {
+            const amount = parseValidAmount();
+            if (amount === null) return;
+
+            const targetNo = document.getElementById("targetAccountInput").value.trim();
+            const accounts = getAccounts();
+            const source = accounts.find(a => a.accountNumber === currentAccNo);
+            const target = accounts.find(a => a.accountNumber === targetNo);
+
+            if (!target || target.accountNumber === source.accountNumber) {
+                showNotification("Transfer failed: Account not found", false);
+                return;
+            }
+            if (source.status !== "Verified" || target.status === "Closed" || amount > DAILY_TRANSFER_LIMIT || amount > source.balance) {
+                showNotification("Transfer failed: Check status, balance, or transfer limit ($1,000.00)", false);
+                return;
+            }
+            const creditCheck = checkCreditScore(source.creditScore, amount, source.status);
+            if (!creditCheck.ok) {
+                showNotification(creditCheck.message, false);
+                return;
+            }
+
+            source.balance = Number((source.balance - amount).toFixed(2));
+            target.balance = Number((target.balance + amount).toFixed(2));
+            const now = new Date().toLocaleString();
+            source.statements.unshift({ date: now, type: "Transfer to " + target.accountNumber, amount: -amount, balanceAfter: source.balance });
+            target.statements.unshift({ date: now, type: "Transfer from " + source.accountNumber, amount: amount, balanceAfter: target.balance });
+            saveAccounts(accounts);
+            renderDashboard();
+            showNotification("Transfer successful", true);
+        });
+
+        document.getElementById("viewStatementBtn").addEventListener("click", function () {
+            toggleStatement();
+        });
+
+        document.getElementById("accountSwitcher").addEventListener("change", function (e) {
+            currentAccNo = e.target.value;
+            setSession({ clientId: currentAccNo, role: "Client" });
+            document.getElementById("inputError").textContent = "";
+            document.getElementById("notificationBox").className = "notification";
+            renderDashboard();
+        });
+
+        document.getElementById("logoutBtn").addEventListener("click", function () {
+            clearSession();
+            window.location.href = "login.html";
+        });
+
+        window.addEventListener("storage", function () {
+            renderDashboard();
+        });
+
+        renderDashboard();
+    </script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BankGuard — Admin Workflow</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">BG</div>
+            <span>BankGuard Admin Approval &amp; Account Lifecycle</span>
+        </div>
+        <div class="nav-actions">
+            <a href="dashboard.html" class="btn btn-ghost btn-sm">Client Dashboard</a>
+            <button id="resetBtn" class="btn btn-ghost btn-sm">Reset Demo Data</button>
+            <button id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="kpi-grid" id="kpiGrid"></section>
+
+        <section class="card" style="margin-bottom:22px;">
+            <div class="card-title">
+                <span>Client Account Management</span>
+                <span style="font-size:0.8rem;color:var(--muted);">State Transition Matrix strictly enforced</span>
+            </div>
+
+            <div style="overflow-x:auto;">
+                <table id="accountTable">
+                    <thead>
+                        <tr>
+                            <th>Account Number</th>
+                            <th>Owner Name</th>
+                            <th>Balance</th>
+                            <th>Credit Score</th>
+                            <th>Current Status</th>
+                            <th>Lifecycle Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="accountTableBody"></tbody>
+                </table>
+            </div>
+            <div id="adminNotification" class="notification"></div>
+        </section>
+
+        <section class="card">
+            <div class="card-title">
+                <span>Activity / Audit Log</span>
+                <span style="font-size:0.8rem;color:var(--muted);">Real-time transitions</span>
+            </div>
+            <div id="auditLog" class="audit-log"></div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        function showAdminToast(msg, ok) {
+            const box = document.getElementById("adminNotification");
+            box.textContent = msg;
+            box.className = "notification show " + (ok ? "success" : "error");
+        }
+
+        function handleAdminAction(accNo, trigger) {
+            const res = applyTransition(accNo, trigger);
+            if (res.ok) {
+                showAdminToast(accNo + " updated: " + res.oldStatus + " -> " + res.newStatus, true);
+            } else {
+                showAdminToast(res.message, false);
+            }
+            renderAdmin();
+        }
+
+        function renderAdmin() {
+            const accounts = getAccounts();
+            const counts = {
+                total: accounts.length,
+                Verified: accounts.filter(a => a.status === "Verified").length,
+                Suspended: accounts.filter(a => a.status === "Suspended").length,
+                Unverified: accounts.filter(a => a.status === "Unverified").length,
+                Closed: accounts.filter(a => a.status === "Closed").length
+            };
+
+            document.getElementById("kpiGrid").innerHTML = `
+                <div class="kpi-card"><div class="kpi-label">Total Accounts</div><div class="kpi-value">${counts.total}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Verified</div><div class="kpi-value" style="color:var(--green)">${counts.Verified}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Suspended</div><div class="kpi-value" style="color:var(--orange)">${counts.Suspended}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Unverified</div><div class="kpi-value" style="color:var(--muted)">${counts.Unverified}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Closed</div><div class="kpi-value" style="color:var(--red)">${counts.Closed}</div></div>
+            `;
+
+            const tbody = document.getElementById("accountTableBody");
+            tbody.innerHTML = accounts.map(acc => {
+                const canVerify = acc.status === "Unverified";
+                const canSuspend = acc.status === "Verified";
+                const canAppeal = acc.status === "Suspended";
+                const canClose = acc.status !== "Closed";
+
+                return `
+                    <tr>
+                        <td><strong>${acc.accountNumber}</strong></td>
+                        <td>${acc.name}</td>
+                        <td>${formatMoney(acc.balance)}</td>
+                        <td>${acc.creditScore}</td>
+                        <td><span class="badge ${statusClass(acc.status)}" data-status="${acc.accountNumber}">${acc.status}</span></td>
+                        <td>
+                            <div class="action-group">
+                                <button class="btn btn-success btn-sm" data-action="Verify" data-acc="${acc.accountNumber}" ${canVerify ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'Verify')">Verify</button>
+                                <button class="btn btn-warning btn-sm" data-action="Violation" data-acc="${acc.accountNumber}" ${canSuspend ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'Violation')">Suspend</button>
+                                <button class="btn btn-primary btn-sm" data-action="Appeal" data-acc="${acc.accountNumber}" ${canAppeal ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'Appeal')">Appeal</button>
+                                <button class="btn btn-danger btn-sm" data-action="AdminClose" data-acc="${acc.accountNumber}" ${canClose ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'AdminClose')">Close</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            const logs = getAuditLog();
+            const auditEl = document.getElementById("auditLog");
+            if (logs.length === 0) {
+                auditEl.innerHTML = '<div style="color:var(--muted);font-size:0.86rem;">No admin actions recorded yet.</div>';
+            } else {
+                auditEl.innerHTML = logs.map(l =>
+                    `<div class="audit-item"><div>${l.message}</div><div class="audit-time">${l.time}</div></div>`
+                ).join("");
+            }
+        }
+
+        document.getElementById("resetBtn").addEventListener("click", function () {
+            resetDemoData();
+            showAdminToast("Demo accounts and audit log reset.", true);
+            renderAdmin();
+        });
+
+        document.getElementById("logoutBtn").addEventListener("click", function () {
+            clearSession();
+            window.location.href = "login.html";
+        });
+
+        window.addEventListener("storage", function () {
+            renderAdmin();
+        });
+
+        renderAdmin();
+    </script>
+</body>
+</html>
