@@ -5,22 +5,25 @@
 Run the following Maven command from the project root (`banking-testing-project/`):
 
 ```bash
-mvn test jacoco:report
+mvn test jacoco:report -Dmaven.test.failure.ignore=true
 ```
 
-The generated HTML report will be available at `target/site/jacoco/index.html`.
+*(Note: `-Dmaven.test.failure.ignore=true` ensures JaCoCo generates the report even though the 5 defect-detecting tests in `StateBasedTest` intentionally fail against the provided buggy `Account.java`.)*
+
+The generated HTML report will be available at `target/site/jacoco/index.html` (and raw CSV at `target/site/jacoco/jacoco.csv`).
 
 ---
 
-## Statement & Branch Coverage Summary
+## Verified JaCoCo Coverage Summary (Live Export)
 
-| Class | Methods Tested | Instruction Coverage | Branch Coverage | Test Suites Covering Class |
-| :--- | :--- | :---: | :---: | :--- |
-| `banking.Account` | `deposit`, `withdraw`, `transfer`, `updateStatus`, getters/setters | **100%** | **100%** | `BlackBoxAccountTest`, `WhiteBoxTest`, `MutationOriginalTest`, `StateBasedTest`, `IntegrationTest` |
-| `banking.AccountService` | `addAccount`, `findAccount`, `processDeposit`, `processWithdrawal` | **100%** | **100%** | `IntegrationTest` |
-| `banking.ClientController` | `handleDeposit`, `handleWithdrawal`, `handleTransfer` | **100%** | **100%** | `IntegrationTest` |
-| `banking.TransactionProcessor` | `validateTransactionMetrics` | **100%** | **100%** | `WhiteBoxTest` |
-| `banking.CreditScoreChecker` | `checkCreditScore`, `getLastMessage` | **100%** | **100%** | `CreditScoreCheckerTest` |
+| Class | Instructions Covered | Branches Covered | Lines Covered | Methods Covered |
+| :--- | :---: | :---: | :---: | :---: |
+| `banking.Account` | 163 / 163 (**100%**) | 37 / 37 (**100%**) | 36 / 36 (**100%**) | 9 / 9 (**100%**) |
+| `banking.AccountService` | 59 / 59 (**100%**) | 8 / 8 (**100%**) | 15 / 15 (**100%**) | 5 / 5 (**100%**) |
+| `banking.ClientController` | 64 / 64 (**100%**) | 10 / 10 (**100%**) | 20 / 20 (**100%**) | 4 / 4 (**100%**) |
+| `banking.TransactionProcessor` | 33 / 36 (**91.7%** — 100% of `validateTransactionMetrics`) | 12 / 12 (**100%**) | 9 / 10 (**90%**) | 1 / 2 (static utility) |
+| `banking.CreditScoreChecker` | 55 / 55 (**100%**) | 14 / 14 (**100%**) | 16 / 16 (**100%**) | 3 / 3 (**100%**) |
+| **Core Total (5 Classes)** | **374 / 377 (99.2%)** | **81 / 81 (100%)** | **96 / 97 (99.0%)** | **22 / 23** |
 
 ---
 

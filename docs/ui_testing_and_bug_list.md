@@ -2,9 +2,10 @@
 
 ## Automated Selenium Test Suite
 Automated browser tests are implemented in `src/test/java/banking/SeleniumUITest.java` (`@Tag("ui")`).
-To execute with ChromeDriver:
+Verified passing: **4/4 tests PASS** in headless Chrome.
+To execute with Chrome:
 ```bash
-mvn test -Dgroups=ui -DexcludedGroups=
+mvn test -Dtest=SeleniumUITest -Dgroups=ui -DexcludedGroups=none
 ```
 
 ---

@@ -9,7 +9,8 @@ public class WhiteBoxTest {
     @Test
     @DisplayName("Account.deposit - Branch: Closed status true")
     void testDepositBranchClosed() {
-        Account acc = new Account("ACC-1001", 100.0, "Closed");
+        Account acc = new Account("ACC-1001", 100.0, "Verified");
+        acc.setStatus("Closed");
         assertFalse(acc.deposit(50.0));
     }
 

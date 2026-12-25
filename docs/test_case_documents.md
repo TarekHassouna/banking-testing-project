@@ -49,6 +49,15 @@ flowchart TD
     D4 -- False --> R5([return true])
 ```
 
+### Control Flow Graph — `Account.deposit()`
+
+```mermaid
+flowchart TD
+    S([Start]) --> D1{"status.equals('Closed') || amount <= 0?"}
+    D1 -- True --> R1([return false])
+    D1 -- False --> A1["balance += amount"] --> R2([return true])
+```
+
 ### Control Flow Graph — `Account.withdraw()`
 
 ```mermaid

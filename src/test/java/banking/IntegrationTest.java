@@ -31,6 +31,10 @@ public class IntegrationTest {
             "Withdrawal failed: Insufficient funds, suspended/closed account, or invalid amount",
             controller.handleWithdrawal("ACC-1002", 50.0)
         );
+        assertEquals(
+            "Withdrawal failed: Insufficient funds, suspended/closed account, or invalid amount",
+            controller.handleWithdrawal("ACC-9999", 50.0)
+        );
     }
 
     @Test
@@ -43,6 +47,7 @@ public class IntegrationTest {
         assertEquals("Transfer successful", controller.handleTransfer("ACC-1001", "ACC-1002", 500.0));
         assertEquals(1000.0, service.findAccount("ACC-1001").getBalance());
         assertEquals(800.0, service.findAccount("ACC-1002").getBalance());
+        assertEquals("Transfer failed: Account not found", controller.handleTransfer("ACC-9999", "ACC-1002", 100.0));
         assertEquals("Transfer failed: Account not found", controller.handleTransfer("ACC-1001", "ACC-9999", 100.0));
         assertEquals(
             "Transfer failed: Check status, balance, or transfer limit ($1000.0)",
