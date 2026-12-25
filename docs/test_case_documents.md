@@ -133,27 +133,54 @@ $$\text{Mutation Score} = \frac{100 \times \text{Killed Mutants}}{\text{Total Mu
 
 ## Section D: State-Based Testing (`StateBasedTest.java`)
 
-### State Transition Matrix
+### State Diagram (Project Specification: Diagram + Written Transitions)
 
-| Current State | Trigger Event | Guard Condition | Expected Target State | Validity |
+```mermaid
+stateDiagram-v2
+    [*] --> Unverified
+    Unverified --> Verified : Verify
+    Unverified --> Suspended : Violation
+    Verified --> Suspended : Violation
+    Verified --> Closed : AdminAction
+    Suspended --> Verified : Appeal
+    Suspended --> Closed : AdminAction
+    Closed --> Suspended : Appeal
+```
+
+### State Transition Matrix (Expected per State Diagram vs. Actual in Provided `Account.java`)
+
+| Test ID | Current State | Trigger Event | Expected Target State | Actual Result in `Account.java` | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| ST01 | `Unverified` | `Verify` | `Verified` | `Verified` | **PASS** |
+| ST02 | `Verified` | `Violation` | `Suspended` | `Suspended` | **PASS** |
+| ST03 | `Unverified` | `Violation` | `Suspended` | `Unverified` | **FAIL — BUG-01** |
+| ST04 | `Suspended` | `Appeal` | `Verified` | `Verified` | **PASS** |
+| ST05 | `Closed` | `Appeal` | `Suspended` | `Closed` | **FAIL — BUG-02** |
+| ST06 | `Suspended` | `AdminAction` | `Closed` | `Closed` | **PASS** |
+| ST07 | `Verified` | `AdminAction` | `Closed` | `Closed` | **PASS** |
+| ST08 | `Unverified` | `AdminAction` | `Unverified` (illegal) | `Closed` | **FAIL — BUG-05** |
+| ST09 | `Unverified` | `Appeal` | `Unverified` (illegal) | `Unverified` | **PASS** |
+| ST10 | `Verified` | `Appeal` | `Verified` (illegal) | `Verified` | **PASS** |
+| ST11 | `Closed` | `Verify` / `Violation` | `Closed` (illegal) | `Closed` | **PASS** |
+
+### State-Dependent Action Matrix (Expected vs. Actual in Provided `Account.java`)
+
+| State | Allowed Actions | Illegal Actions | Actual Behavior in `Account.java` | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `Unverified` | `Verify` / `AdminVerify` | KYC documents verified | `Verified` | Valid |
-| `Unverified` | `AdminReject` | Documents invalid / timeout | `Closed` | Valid |
-| `Verified` | `Violation` | Fraud / policy violation | `Suspended` | Valid |
-| `Verified` | `AdminClose` / `AdminAction` | Compliance / client request | `Closed` | Valid |
-| `Suspended` | `Appeal` | Appeal approved & fee paid | `Verified` | Valid |
-| `Suspended` | `AdminClose` / `AdminAction` | Permanent ban | `Closed` | Valid |
-| `Closed` | `Appeal` / `Verify` / `Violation` | Terminal state | `Closed` (blocked) | Illegal |
-| `Unverified` | `Violation` / `Appeal` | Not active | `Unverified` (blocked) | Illegal |
-| `Verified` | `Appeal` / `Verify` | Already verified | `Verified` (blocked) | Illegal |
+| `Verified` | Deposit, Withdraw, Transfer, View | None | All allowed | **PASS** |
+| `Suspended` | View only | Deposit, Withdraw, Transfer | Withdraw & Transfer blocked, **Deposit allowed (`true`)** | **FAIL — BUG-03** |
+| `Unverified` | View only | Deposit, Withdraw, Transfer | **Deposit, Withdraw & Transfer all allowed (`true`)** | **FAIL — BUG-04** |
+| `Closed` | View only | Deposit, Withdraw, Transfer | All blocked (`false`) | **PASS** |
 
-### State-Dependent Action Matrix
+### Bugs Discovered in Provided `Account.java` (Caught by `StateBasedTest.java`)
 
-| State | Allowed Actions | Blocked Actions |
-| :--- | :--- | :--- |
-| `Verified` | Deposit, Withdraw, Transfer, View Statement | None |
-| `Suspended` | View Statement (Deposit only in backend `Account` unless restricted) | Withdraw, Transfer |
-| `Closed` | View Statement | Deposit, Withdraw, Transfer |
+| Bug ID | Failing JUnit Test | Description | Expected (State Diagram / Spec) | Actual (`Account.java`) | Root Cause in Code |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **BUG-01** | `testUnverifiedToSuspendedByViolation` | `Violation` from `Unverified` does not transition | `Unverified` → `Suspended` | Remains `Unverified` | `case "Violation"` only checks `status.equals("Verified")` |
+| **BUG-02** | `testClosedToSuspendedByAppeal` | `Appeal` from `Closed` does not transition | `Closed` → `Suspended` | Remains `Closed` | `case "Appeal"` only checks `status.equals("Suspended")` |
+| **BUG-03** | `testSuspendedAccountBlocksDeposit` | `deposit()` succeeds on `Suspended` account | Returns `false` (View only) | Returns `true` & adds to balance | `deposit()` only checks `status.equals("Closed")` and omits `"Suspended"` |
+| **BUG-04** | `testUnverifiedAccountBlocksTransactions` | `deposit()`, `withdraw()`, `transfer()` succeed on `Unverified` | All return `false` | All return `true` & modify balance | None of the transaction methods check `status.equals("Unverified")` |
+| **BUG-05** | `testIllegalAdminActionFromUnverified` | `AdminAction` closes an `Unverified` account | Remains `Unverified` (not in diagram) | Changes to `Closed` | `case "AdminAction"` sets `status = "Closed"` with no current-state guard |
 
 ---
 

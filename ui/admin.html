@@ -94,9 +94,9 @@
             const tbody = document.getElementById("accountTableBody");
             tbody.innerHTML = accounts.map(acc => {
                 const canVerify = acc.status === "Unverified";
-                const canSuspend = acc.status === "Verified";
-                const canAppeal = acc.status === "Suspended";
-                const canClose = acc.status !== "Closed";
+                const canSuspend = acc.status === "Verified" || acc.status === "Unverified";
+                const canAppeal = acc.status === "Suspended" || acc.status === "Closed";
+                const canClose = acc.status === "Verified" || acc.status === "Suspended";
 
                 return `
                     <tr>
@@ -108,9 +108,9 @@
                         <td>
                             <div class="action-group">
                                 <button class="btn btn-success btn-sm" data-action="Verify" data-acc="${acc.accountNumber}" ${canVerify ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'Verify')">Verify</button>
-                                <button class="btn btn-warning btn-sm" data-action="Violation" data-acc="${acc.accountNumber}" ${canSuspend ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'Violation')">Suspend</button>
+                                <button class="btn btn-warning btn-sm" data-action="Violation" data-acc="${acc.accountNumber}" ${canSuspend ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'Violation')">Violation</button>
                                 <button class="btn btn-primary btn-sm" data-action="Appeal" data-acc="${acc.accountNumber}" ${canAppeal ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'Appeal')">Appeal</button>
-                                <button class="btn btn-danger btn-sm" data-action="AdminClose" data-acc="${acc.accountNumber}" ${canClose ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'AdminClose')">Close</button>
+                                <button class="btn btn-danger btn-sm" data-action="AdminAction" data-acc="${acc.accountNumber}" ${canClose ? "" : "disabled"} onclick="handleAdminAction('${acc.accountNumber}', 'AdminAction')">AdminAction</button>
                             </div>
                         </td>
                     </tr>

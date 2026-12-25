@@ -140,15 +140,15 @@ function applyTransition(accountNumber, trigger) {
     const oldStatus = acc.status;
     let nextStatus = null;
 
-    if ((trigger === "Verify" || trigger === "AdminVerify") && oldStatus === "Unverified") {
+    if (trigger === "Verify" && oldStatus === "Unverified") {
         nextStatus = "Verified";
-    } else if (trigger === "AdminReject" && oldStatus === "Unverified") {
-        nextStatus = "Closed";
-    } else if (trigger === "Violation" && oldStatus === "Verified") {
+    } else if (trigger === "Violation" && (oldStatus === "Verified" || oldStatus === "Unverified")) {
         nextStatus = "Suspended";
     } else if (trigger === "Appeal" && oldStatus === "Suspended") {
         nextStatus = "Verified";
-    } else if ((trigger === "AdminClose" || trigger === "AdminAction") && oldStatus !== "Closed") {
+    } else if (trigger === "Appeal" && oldStatus === "Closed") {
+        nextStatus = "Suspended";
+    } else if (trigger === "AdminAction" && (oldStatus === "Verified" || oldStatus === "Suspended")) {
         nextStatus = "Closed";
     }
 

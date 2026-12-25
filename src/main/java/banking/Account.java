@@ -48,17 +48,12 @@ public class Account {
     public void updateStatus(String trigger) {
         switch (trigger) {
             case "Verify":
-            case "AdminVerify":
                 if (this.status.equals("Unverified")) this.status = "Verified";
-                break;
-            case "AdminReject":
-                if (this.status.equals("Unverified")) this.status = "Closed";
                 break;
             case "Violation":
                 if (this.status.equals("Verified")) this.status = "Suspended";
                 break;
             case "AdminAction":
-            case "AdminClose":
                 this.status = "Closed";
                 break;
             case "Appeal":
