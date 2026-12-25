@@ -167,4 +167,4 @@ $$\text{Mutation Score} = \frac{100 \times \text{Killed Mutants}}{\text{Total Mu
 | INT04 | Controller → Service → Account (Suspended Withdraw) | `handleWithdrawal("ACC-1002", 50)` | `"Withdrawal failed: Insufficient funds, suspended/closed account, or invalid amount"` |
 | INT05 | Controller → Service → Account (Transfer) | `handleTransfer("ACC-1001", "ACC-1002", 500)` | `"Transfer successful"`, balances updated |
 | INT06 | Controller → Service → Account (Transfer > Limit) | `handleTransfer("ACC-1001", "ACC-1002", 1200)` | `"Transfer failed: Check status, balance, or transfer limit ($1000.0)"` |
-| INT07 | Controller with Mocked `AccountService` | Mockito stubs & `verify()` | Exact response messages and verified delegation |
+| INT07 | Controller with Mocked `AccountService` | Mock `AccountService` subclass & call verification | Exact response messages and verified delegation |

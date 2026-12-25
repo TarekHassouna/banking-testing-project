@@ -2,7 +2,6 @@ package banking;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 public class IntegrationTest {
 
@@ -53,9 +52,20 @@ public class IntegrationTest {
 
     @Test
     void testControllerWithMockedAccountService() {
-        AccountService mockService = mock(AccountService.class);
-        when(mockService.processDeposit("ACC-1001", 250.0)).thenReturn(true);
-        when(mockService.processWithdrawal("ACC-1001", 900.0)).thenReturn(false);
+        boolean[] called = {false, false};
+        AccountService mockService = new AccountService() {
+            @Override
+            public boolean processDeposit(String accountNumber, double amount) {
+                called[0] = accountNumber.equals("ACC-1001") && amount == 250.0;
+                return true;
+            }
+
+            @Override
+            public boolean processWithdrawal(String accountNumber, double amount) {
+                called[1] = accountNumber.equals("ACC-1001") && amount == 900.0;
+                return false;
+            }
+        };
 
         ClientController controller = new ClientController(mockService);
         assertEquals("Deposit successful", controller.handleDeposit("ACC-1001", 250.0));
@@ -63,7 +73,7 @@ public class IntegrationTest {
             "Withdrawal failed: Insufficient funds, suspended/closed account, or invalid amount",
             controller.handleWithdrawal("ACC-1001", 900.0)
         );
-        verify(mockService).processDeposit("ACC-1001", 250.0);
-        verify(mockService).processWithdrawal("ACC-1001", 900.0);
+        assertTrue(called[0]);
+        assertTrue(called[1]);
     }
 }
